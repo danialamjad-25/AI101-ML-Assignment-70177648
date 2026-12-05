@@ -1,0 +1,135 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+\setlength{\textfloatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\floatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\intextsep}{5pt plus 1.0pt minus 2.0pt}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+    {\footnotesize \textbf{THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS} \par}
+    {\footnotesize AI-101: Introduction to Artificial Intelligence | Fall 2026 \par}
+    \vspace{1.5mm}
+    {\Large \textbf{Task C3: Automatic Image Captioning via ResNet-50 Visual Encoders and Recurrent Sequence Decoders} \par}
+    \vspace{1mm}
+    {\small \textbf{Danial} \quad|\quad Roll No: \textbf{70177648} \quad|\quad Section: \textbf{A} \par}
+    {\footnotesize Repository: \url{https://github.com/DanialAmjad-32/AI101-ML-Assignment-70177648} \quad|\quad Instructor: Dr. Muhammad Awais \par}
+    \vspace{1.5mm}
+    \hrule
+    \vspace{2.5mm}
+\end{center}
+]
+
+\section{Introduction}
+Automatic image captioning bridges computer vision and natural language generation by translating visual scene representations into grammatically coherent descriptions. Unlike single-label image classification, captioning requires modeling object attributes, spatial relations, and sequential syntax simultaneously. We pair a pretrained ResNet-50 visual backbone with three recurrent sequence decoders on Flickr8k. A single-layer GRU decoder paired with length-normalized beam search ($k=3$) achieved the strongest held-out test performance at \textbf{0.6188 BLEU-1} and \textbf{0.2028 BLEU-4}.
+
+\section{Problem Statement}
+Given an RGB image $\mathbf{I} \in \mathbb{R}^{224 \times 224 \times 3}$, the task is supervised image-to-sequence generation $f(\mathbf{I}) \mapsto \hat{\mathbf{y}} = (y_1, y_2, \dots, y_T)$, maximizing the conditional log-likelihood $\sum_{t=1}^{T} \log P(y_t \mid y_{<t}, \phi(\mathbf{I}))$ against five human reference captions per image, evaluated via corpus-level BLEU-1 through BLEU-4 \cite{bleu}.
+
+\section{Dataset Used}
+We use the Flickr8k benchmark \cite{flickr8k}, comprising 8,000 natural photographs paired with 5 independent crowd-sourced captions each (40,000 image-caption pairs total). Images depict everyday human and animal activities in outdoor and indoor settings. Text preprocessing lowercases all strings, strips non-alphabetic punctuation, and builds a training-only vocabulary of 3,475 tokens ($\text{frequency} \ge 3$ out of 7,580 raw words, plus special markers \texttt{<pad>}, \texttt{<sos>}, \texttt{<eos>}, \texttt{<unk>}). Caption lengths average $10.77$ words ($\text{median} = 10.0$, $\text{max} = 35$), with frequent visual anchors including \textit{dog} (6,159 occurrences) and \textit{man} (5,374).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Dataset C3 summary statistics (Flickr8k).}
+\label{tab:c3_stats}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Total images / caption pairs & 8,000 unique images / 40,000 pairs (5/img) \\
+Input image / text specs & $224 \times 224 \times 3$ RGB; max seq length 24 tokens \\
+Vocabulary size & 3,475 tokens ($\text{min\_freq} = 3$ from 7,580 words) \\
+Missing / corrupted samples & 0 missing images; 0 empty captions \\
+Train / Validation / Test & 6,000 (30k) / 1,000 (5k) / 1,000 (5k) images \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/C3_eda_samples.png}
+\caption{Training caption word-length distribution (left, mean $10.8$ words) and representative Flickr8k training images with ground-truth captions (right).}
+\label{fig:c3_eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+A frozen ImageNet-pretrained ResNet-50 encoder \cite{resnet} extracts 2,048-dimensional global visual embeddings, projected into a 256-dimensional latent space via a linear layer, LayerNorm, ReLU, and dropout ($p=0.30$). This visual token initializes the hidden state of three compared decoders: (1) a 1-layer LSTM, (2) a 1-layer GRU, and (3) a deeper 2-layer LSTM.
+
+\subsection{Data Split Approach}
+We use the canonical image-level partition of 6,000 training, 1,000 validation, and 1,000 test images. Splitting strictly by unique image ID ensures none of the five paraphrases of a validation or test image appear during training or vocabulary construction.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering
+\caption{Architecture and training hyperparameters (Task C3).}
+\label{tab:c3_params}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Architecture Config} & \textbf{Training Setup} \\
+\midrule
+1-Layer LSTM & $d_{\text{emb}}=d_{\text{hid}}=256$, $p=0.30$ & AdamW ($\text{lr}=10^{-3}$), 8 ep \\
+1-Layer GRU & $d_{\text{emb}}=d_{\text{hid}}=256$, $p=0.30$ & AdamW ($\text{lr}=10^{-3}$), 8 ep \\
+2-Layer LSTM & $d_{\text{emb}}=d_{\text{hid}}=256$, $p=0.35$ & AdamW ($\text{lr}=10^{-3}$), 8 ep \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{Held-out test set (1,000 images, 5 references each) corpus BLEU scores.}
+\label{tab:c3_res}
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model \& Decoding} & \textbf{Val B-4} & \textbf{BLEU-1} & \textbf{BLEU-2} & \textbf{BLEU-3} & \textbf{BLEU-4} \\
+\midrule
+ResNet50 + 1L LSTM (Greedy) & 0.1531 & 0.5548 & 0.3766 & 0.2436 & 0.1604 \\
+ResNet50 + 2L LSTM (Greedy) & 0.1255 & 0.5279 & 0.3420 & 0.2043 & 0.1268 \\
+ResNet50 + 1L GRU (Greedy) & \textbf{0.1697} & 0.5929 & 0.4089 & 0.2723 & 0.1819 \\
+\midrule
+\textbf{1L GRU + Beam ($k=3$)} & \textbf{0.1697} & \textbf{0.6188} & \textbf{0.4338} & \textbf{0.2970} & \textbf{0.2028} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/C3_results_qualitative.png}
+\caption{Validation BLEU-4 training curves (top-left), test BLEU-1--4 comparison (top-right), and qualitative Beam Search ($k=3$) test predictions (bottom).}
+\label{fig:c3_res}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Recurrent Architecture Comparison:} The 1-layer GRU outperformed the 1-layer LSTM across every n-gram order ($0.1819$ vs.\ $0.1604$ greedy BLEU-4) while training faster ($34.0$\,s vs.\ $36.3$\,s on Tesla T4). With only 30,000 training captions, GRU's simpler two-gate parameterization avoids overfitting compared to the 2-layer LSTM, which suffered higher validation loss ($2.8341$ vs.\ $2.3664$) and degraded BLEU-4 ($0.1268$). \\
+\textbf{Decoding Ablation (Greedy vs.\ Beam Search):} Replacing myopic greedy decoding with length-normalized beam search ($k=3$, length penalty $\alpha=0.7$) on the 1-layer GRU improved BLEU-1 by $+2.59$ points ($0.5929 \rightarrow 0.6188$) and BLEU-4 by $+2.09$ points ($0.1819 \rightarrow 0.2028$) by avoiding premature generic token commitments. \\
+\textbf{Qualitative Error Analysis:} On held-out images, the model accurately grounds primary subjects and actions (e.g., Test \#55: \textit{``a black and white dog is swimming in the water''} vs.\ reference \textit{``a dog comes out of a blue baby pool...''}), but exhibits dataset-frequency bias toward common scenes like \textit{``sitting on a bench''} (Test \#3, \#19) and misclassifies complex poses such as a boy hanging from gym equipment as riding a bicycle (Test \#120) due to global average pooling discarding spatial coordinates.
+
+\section{Conclusion}
+A ResNet-50 encoder paired with a 1-layer GRU decoder and beam search ($k=3$) achieved \textbf{0.6188 BLEU-1} and \textbf{0.2028 BLEU-4} on Flickr8k, outperforming single- and multi-layer LSTMs while training in 34 seconds. Future work will incorporate spatial grid features with Bahdanau soft attention or fine-tuned Vision Transformer encoders to resolve fine-grained object-action ambiguities.
+
+\section*{AI Use Disclosure}
+I used Gemini for structuring the PyTorch ResNet-50 feature extraction and sequence decoder training loop, plotting multi-panel BLEU evaluation figures, and formatting the IEEE LaTeX report. The following parts were generated or substantially assisted by AI: PyTorch dataset/decoder boilerplate and LaTeX table formatting. I verified this content by executing all cells top-to-bottom on a Tesla T4 GPU in Google Colab and checking every reported BLEU score and sample caption against the console outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{flickr8k} M. Hodosh, P. Young, and J. Hockenmaier, ``Framing image description as a ranking task: Data, models and evaluation metrics,'' \textit{JAIR}, vol. 47, pp. 853--899, 2013.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \textit{Proc. IEEE CVPR}, pp. 770--778, 2016.
+\bibitem{bleu} K. Papineni, S. Roukos, T. Ward, and W.-J. Zhu, ``BLEU: A method for automatic evaluation of machine translation,'' in \textit{Proc. ACL}, pp. 311--318, 2002.
+\end{thebibliography}
+
+\end{document}
