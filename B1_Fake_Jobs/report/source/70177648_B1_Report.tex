@@ -1,0 +1,136 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+\setlength{\textfloatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\floatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\intextsep}{5pt plus 1.0pt minus 2.0pt}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+    {\footnotesize \textbf{THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS} \par}
+    {\footnotesize AI-101: Introduction to Artificial Intelligence | Fall 2026 \par}
+    \vspace{1.5mm}
+    {\Large \textbf{Task B1: Fraudulent Job Posting Detection via Multimodal Text \& Metadata Fusion} \par}
+    \vspace{1mm}
+    {\small \textbf{Danial} \quad|\quad Roll No: \textbf{70177648} \quad|\quad Section: \textbf{A} \par}
+    {\footnotesize Repository: \url{https://github.com/DanialAmjad-32/AI101-ML-Assignment-70177648} \quad|\quad Instructor: Dr. Muhammad Awais \par}
+    \vspace{1.5mm}
+    \hrule
+    \vspace{2.5mm}
+\end{center}
+]
+
+\section{Introduction}
+Online recruitment platforms face persistent fraudulent job postings designed to harvest personal data or extract upfront fees. Because fewer than 5\% of listings are fraudulent, standard accuracy is uninformative and models must combine unstructured job descriptions with structured employer metadata. We evaluate four classifiers using leak-free TF-IDF and one-hot encoding pipelines. Calibrated Linear SVM achieved the strongest test performance with \textbf{0.9523 PR-AUC} and \textbf{0.9112 F1} after threshold tuning ($\tau = 0.320$).
+
+\section{Problem Statement}
+Given a job listing combining concatenated textual fields $t$ and structured metadata $\mathbf{m}$, the objective is binary classification $f(t, \mathbf{m}) \mapsto \{0, 1\}$, where $y=1$ indicates a \textit{fraudulent} posting and $y=0$ indicates a \textit{legitimate} posting. Because of the 19.6:1 class imbalance, primary evaluation metrics are minority-class F1-score and Precision-Recall AUC (PR-AUC).
+
+\section{Dataset Used}
+We use the Employment Scam Aegean Dataset (EMSCAD) \cite{emscad}, comprising 17,880 job postings across 18 attributes. Seven free-text columns (\textit{title}, \textit{location}, \textit{department}, \textit{company\_profile}, \textit{description}, \textit{requirements}, \textit{benefits}) were concatenated into a unified text field, while 3 binary indicators (\textit{telecommuting}, \textit{has\_company\_logo}, \textit{has\_questions}) and 5 categorical attributes (\textit{employment\_type}, \textit{required\_experience}, \textit{required\_education}, \textit{industry}, \textit{function}) were retained as metadata. High missingness in \textit{salary\_range} (83.96\%) and \textit{department} (64.58\%) was preserved via explicit \texttt{"Missing"} tokens. Fraudulent postings are notably shorter on average (mean $286.0 \pm 204.3$ words, median $230.5$) than legitimate postings (mean $383.1 \pm 206.9$ words, median $358.0$).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Dataset B1 summary statistics (EMSCAD).}
+\label{tab:b1_stats}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 17,880 (0 removed; \texttt{job\_id} dropped) \\
+Features (text / cat / binary) & 7 text fields / 5 categorical / 3 binary \\
+Target classes & Real (0): 17,014 (95.16\%), Fake (1): 866 (4.84\%) \\
+Missing values (\%) & Up to 83.96\% (\texttt{salary\_range}); imputed \\
+Train / Validation / Test & 14,304 (80\%) / 5-fold Stratified CV / 3,576 (20\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/download.png}
+\caption{Class imbalance (95.16\% real vs. 4.84\% fake, left) and combined word-count distributions showing shorter text in fraudulent listings (right).}
+\label{fig:b1_eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare four supervised classifiers: Complement Naive Bayes (multinomial text baseline), class-balanced Logistic Regression, probability-calibrated Linear SVM (\texttt{CalibratedClassifierCV} with 3-fold Platt scaling), and class-balanced Random Forest \cite{sklearn}.
+
+\subsection{Data Split Approach}
+We apply a stratified 80/20 split ($\text{seed} = 42$), producing 14,304 training and 3,576 test instances. A \texttt{ColumnTransformer} applies sublinear TF-IDF vectorization ($1\text{--}2$ n-grams, English stop-word removal, max 12,000 features for linear models; 3,000 unigrams for Random Forest) and one-hot encoding strictly inside each cross-validation training fold to prevent vocabulary and IDF leakage.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering
+\caption{Hyperparameter search spaces and 5-fold CV-selected values (Task B1).}
+\label{tab:b1_params}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search Space} & \textbf{Selected} \\
+\midrule
+Complement NB & $\alpha \in \{0.1, 0.5, 1.0\}$ & $\alpha = 1.0$ \\
+Logistic Reg. & $C \in \{0.5, 1.0, 5.0\}$, balanced & $C = 5.0$ \\
+Linear SVM & $C \in \{0.25, 1.0, 2.0\}$, balanced & $C = 2.0$ \\
+Random Forest & $n\_est \in \{100\}$, $depth \in \{12, 20\}$ & $n\_est = 100, depth = 20$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{5-fold CV and held-out test-set results (Fraudulent = Positive).}
+\label{tab:b1_res}
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{CV F1} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1 / PR-AUC} \\
+\midrule
+Complement NB & $0.5319\pm.021$ & 0.9471 & 0.4680 & 0.6763 & 0.5532 / 0.6147 \\
+Logistic Reg. & $0.7986\pm.022$ & 0.9860 & 0.8122 & \textbf{0.9249} & 0.8649 / 0.9470 \\
+Linear SVM & $\mathbf{0.8329\pm.025}$ & 0.9908 & \textbf{0.9795} & 0.8266 & 0.8966 / \textbf{0.9523} \\
+Random Forest & $0.6802\pm.045$ & 0.9712 & 0.6882 & 0.7399 & 0.7131 / 0.8032 \\
+\midrule
+SVM ($\tau = 0.320$) & --- & \textbf{0.9916} & 0.9333 & 0.8902 & \textbf{0.9112} / \textbf{0.9523} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/download (1).png}
+\caption{Held-out test Precision-Recall curves (left) and threshold-calibrated Linear SVM confusion matrix at $\tau = 0.320$ (right).}
+\label{fig:b1_res}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Why PR-AUC Beats ROC-AUC Here:} Because 95.16\% of listings are legitimate, a naive all-real classifier achieves 95.16\% accuracy and Complement NB achieves 0.9347 ROC-AUC despite a low 0.4680 precision. PR-AUC directly penalizes false alarms against the 173 test scams, clearly separating Linear SVM (0.9523 PR-AUC) from Complement NB (0.6147). \\
+\textbf{Threshold Tuning Impact:} At default $\tau = 0.500$, calibrated Linear SVM is overly conservative (0.9795 precision, 0.8266 recall, missing 30 of 173 scams). Lowering $\tau$ to $0.320$ catches 11 additional scams (reducing false negatives from 30 to 19, raising recall to 0.8902) for only 8 extra false positives (3,392 true negatives), boosting F1 from 0.8966 to \textbf{0.9112}. \\
+\textbf{Discriminative Signals \& Metadata Ablation:} Logistic Regression assigns highest positive weights to scam-associated tokens such as \textit{link} ($+5.73$), \textit{money} ($+5.07$), \textit{aptitude staffing} ($+4.87$), \textit{high school} ($+4.05$), and \textit{data entry} ($+4.03$), whereas established industry/role terms like \textit{client} ($-3.73$) and \textit{Health Care Provider} ($-3.54$) strongly indicate legitimate postings. Adding structured metadata raises Logistic Regression's F1 from 0.8902 (text-only) and PR-AUC from 0.9443 to 0.9470.
+
+\section{Conclusion}
+Calibrated Linear SVM trained on fused TF-IDF n-grams and one-hot employer metadata achieved 0.9523 PR-AUC and 0.9112 F1 ($\tau = 0.320$), outperforming tree ensembles and Naive Bayes on high-dimensional sparse text. Future work will explore fine-tuned DeBERTa encoders with focal loss to capture subtle semantic deception cues.
+
+\section*{AI Use Disclosure}
+I used Gemini for structuring the \texttt{ColumnTransformer} TF-IDF pipeline cells, plotting precision-recall layouts, and formatting the IEEE LaTeX report. The following parts were generated or substantially assisted by AI: notebook pipeline boilerplate and LaTeX table formatting. I verified this content by executing every cell top-to-bottom in Google Colab and checking all reported metrics against the printed outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{emscad} S. Vidros, C. Kolias, G. Kambourakis, and L. Akoglu, ``Automatic detection of online recruitment frauds: Characteristics, methods, and a public dataset,'' \textit{Future Internet}, vol. 9, no. 1, p. 6, 2017.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
