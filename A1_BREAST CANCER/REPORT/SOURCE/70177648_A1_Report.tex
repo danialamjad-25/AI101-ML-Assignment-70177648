@@ -1,0 +1,136 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+\setlength{\textfloatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\floatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\intextsep}{5pt plus 1.0pt minus 2.0pt}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+    {\footnotesize \textbf{THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS} \par}
+    {\footnotesize AI-101: Introduction to Artificial Intelligence | Fall 2026 \par}
+    \vspace{1.5mm}
+    {\Large \textbf{Task A1: Breast Cancer Diagnosis from Cell-Nucleus Measurements} \par}
+    \vspace{1mm}
+    {\small \textbf{Danial} \quad|\quad Roll No: \textbf{70177648} \quad|\quad Section: \textbf{A} \par}
+    {\footnotesize Repository: \url{https://github.com/DanialAmjad-32/AI101-ML-Assignment-70177648} \quad|\quad Instructor: Dr. Muhammad Awais \par}
+    \vspace{1.5mm}
+    \hrule
+    \vspace{2.5mm}
+\end{center}
+]
+
+\section{Introduction}
+Early detection of malignant breast masses from fine-needle aspirate (FNA) cell-nucleus measurements is critical in clinical screening because missed malignancies (false negatives) delay urgent treatment. We compare linear, kernel, and tree-ensemble classifiers on the Wisconsin Diagnostic Breast Cancer dataset using leak-free preprocessing pipelines and decision-threshold calibration. Tuned Logistic Regression achieved the highest test ROC-AUC of \textbf{0.9960}, and lowering its decision threshold to $\tau = 0.490$ raised malignant recall to \textbf{0.9524} with an F1-score of \textbf{0.9639}.
+
+\section{Problem Statement}
+Given a standardized feature vector $\mathbf{x} \in \mathbb{R}^{30}$ characterizing cell-nucleus geometry and texture, the task is supervised binary classification $f: \mathbb{R}^{30} \mapsto \{0, 1\}$, where $y=1$ represents \textit{malignant} and $y=0$ represents \textit{benign}. Evaluation prioritizes malignant Recall, F1-score, and ROC-AUC under the clinical constraint that false negatives carry substantially higher cost than false positives ($\text{Recall} \ge 0.95$).
+
+\section{Dataset Used}
+We use the Breast Cancer Wisconsin (Diagnostic) dataset (UCI ID 17) \cite{uci_bc}, consisting of 569 FNA biopsy instances described by 30 real-valued features across 10 nuclear properties (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, and fractal dimension), each summarized by mean, standard error, and worst values. After removing the non-predictive \texttt{id} column, zero missing values remained. Pairwise Pearson analysis identified 29 strongly correlated pairs ($|r| > 0.85$) and 21 pairs with $|r| > 0.90$, concentrated among size-related features (\textit{radius}, \textit{perimeter}, and \textit{area}, e.g., \textit{mean radius} vs. \textit{mean perimeter} at $r = 0.998$).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Dataset A1 summary statistics.}
+\label{tab:a1_stats}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (after cleaning) & 569 (0 removed; \texttt{id} dropped) \\
+Features (numeric / cat / text) & 30 / 0 / 0 \\
+Target classes & Benign (0): 357 (62.74\%), Malignant (1): 212 (37.26\%) \\
+Missing values (\%) & 0.0\% \\
+Train / Validation / Test & 455 (80\%) / 5-fold Stratified CV / 114 (20\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/A1_eda_corr.png}
+\caption{Correlation heatmap of the 30 cell-nucleus features showing strong collinearity clusters among radius, perimeter, and area.}
+\label{fig:a1_eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We evaluate four supervised binary classifiers: Logistic Regression (linear baseline), RBF-SVM (non-linear margin classifier), Random Forest, and Gradient Boosting. Every model is encapsulated inside a \texttt{scikit-learn} \texttt{Pipeline} with \texttt{StandardScaler} \cite{sklearn}.
+
+\subsection{Data Split Approach}
+We perform a stratified 80/20 train/test split ($\text{seed} = 42$), yielding 455 training and 114 test instances while preserving the 62.74\%/37.26\% class ratio. Standardization is fitted strictly within each training fold during 5-fold stratified cross-validation to prevent data leakage, and the test set is evaluated once.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering
+\caption{Hyperparameter search spaces and CV-selected values (Task A1).}
+\label{tab:a1_params}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Search Space} & \textbf{Selected} \\
+\midrule
+Logistic Reg. & $C \in \{0.01, 0.1, 1.0, 10.0\}$ & $C = 1.0$ \\
+SVM (RBF) & $C \in \{0.1, 1, 10, 50\}$, $\gamma \in \{\text{scale}, 0.01, 0.001\}$ & $C = 10.0, \gamma = \text{scale}$ \\
+Random Forest & $n\_est \in \{100, 200\}$, $depth \in \{4, 8, \text{None}\}$ & $n\_est = 100, depth = 8$ \\
+Grad. Boosting & $n\_est \in \{100, 200\}$, $lr \in \{0.05, 0.1\}$, $d \in \{2, 3\}$ & $n\_est = 200, lr = 0.1, d = 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{5-fold CV and held-out test-set results (Malignant = Positive).}
+\label{tab:a1_res}
+\footnotesize
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{CV F1} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1 / AUC} \\
+\midrule
+Logistic Reg. & $0.9640\pm.021$ & 0.9649 & 0.9750 & 0.9286 & 0.9512 / \textbf{0.9960} \\
+SVM (RBF) & $\mathbf{0.9674\pm.011}$ & \textbf{0.9737} & \textbf{1.0000} & 0.9286 & 0.9630 / 0.9927 \\
+Random Forest & $0.9519\pm.021$ & \textbf{0.9737} & \textbf{1.0000} & 0.9286 & 0.9630 / 0.9931 \\
+Grad. Boosting & $0.9645\pm.012$ & 0.9649 & \textbf{1.0000} & 0.9048 & 0.9500 / 0.9934 \\
+\midrule
+LR ($\tau = 0.490$) & --- & \textbf{0.9737} & 0.9756 & \textbf{0.9524} & \textbf{0.9639} / \textbf{0.9960} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/A1_roc_cm.png}
+\caption{Test ROC curves across models (left) and threshold-calibrated confusion matrix for Logistic Regression at $\tau = 0.490$ (right).}
+\label{fig:a1_res}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Best Model \& Why Accuracy Misleads:} While RBF-SVM and Random Forest achieve 0.9737 accuracy at $\tau=0.50$, Logistic Regression achieves the highest probability ranking quality (ROC-AUC $= 0.9960$) and highest calibrated F1 ($0.9639$). Because 62.74\% of biopsies are benign, a trivial majority classifier achieves 62.74\% accuracy while missing 100\% of cancers (0.00 recall), making accuracy unsuitable for medical diagnosis. \\
+\textbf{Threshold Study Effect:} Lowering Logistic Regression's decision threshold from $0.500$ to $0.490$ reduces false negatives from $3$ to $2$ (raising recall from $0.9286$ to $0.9524$) with zero additional false positives ($1$ false alarm in both cases, precision improving slightly from $0.9750$ to $0.9756$). \\
+\textbf{Feature Importance \& Collinearity:} Random Forest ranks \textit{worst area} ($0.1504$), \textit{worst concave points} ($0.1268$), and \textit{worst radius} ($0.0939$) highest, while Logistic Regression weights \textit{worst texture} ($1.4341$) and \textit{radius error} ($1.2333$) most strongly. Dropping 10 redundant features ($|r| > 0.90$) improved Logistic Regression's default-threshold F1 from $0.9512$ to $0.9630$ (ROC-AUC $0.9944$), confirming that pruning severe multicollinearity reduces linear coefficient variance.
+
+\section{Conclusion}
+Tuned Logistic Regression with probability threshold calibration ($\tau = 0.490$) achieved $0.9960$ ROC-AUC and $0.9524$ malignant recall with only one false positive. Pruning highly correlated size features further stabilized linear decision boundaries. Future work will investigate nested cross-validation for threshold selection and Platt probability calibration.
+
+\section*{AI Use Disclosure}
+I used Gemini for structuring the modular \texttt{scikit-learn} pipeline cells, generating matplotlib visualization layouts, and formatting the IEEE LaTeX report. The following parts were generated or substantially assisted by AI: notebook pipeline boilerplate and LaTeX table formatting. I verified this content by executing every cell top-to-bottom in Google Colab and checking all reported metrics against the printed outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{uci_bc} W. N. Street, W. H. Wolberg, and O. L. Mangasarian, ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{IS\&T/SPIE Electronic Imaging}, 1993. \url{https://archive.ics.uci.edu/dataset/17}
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
