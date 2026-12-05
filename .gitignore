@@ -1,0 +1,35 @@
+# Virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Raw datasets (each task provides data/README.md with reproduction steps)
+data/*.csv
+data/*.zip
+data/*.tsv
+data/*.txt
+data/Images/
+*.parquet
+
+# Model weights and large binary artifacts
+*.pt
+*.pth
+*.h5
+*.pkl
+*.bin
+*.safetensors
+*.npy
+*.npz
+*.model
+*.vocab
+
+# LaTeX build intermediates (keep .tex and .pdf)
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
