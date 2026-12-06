@@ -5,7 +5,7 @@
 - **Section:** A
 - **Course:** AI-101: Introduction to Artificial Intelligence (Department of Intelligent Systems, The University of Lahore)
 - **Instructor:** Dr. Muhammad Awais
-- **GitHub Repository:** [https://github.com/danialamjad-25/AI101-ML-Assignment-701776488](https://github.com/danialamjad-25/AI101-ML-Assignment-701776488)
+- **GitHub Repository:** [https://github.com/danialamjad-25/AI101-ML-Assignment-70177648](https://github.com/danialamjad-25/AI101-ML-Assignment-701776488)
 
 ---
 
