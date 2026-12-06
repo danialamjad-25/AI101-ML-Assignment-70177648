@@ -1,0 +1,133 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+\setlength{\textfloatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\floatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\intextsep}{5pt plus 1.0pt minus 2.0pt}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+    {\footnotesize \textbf{THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS} \par}
+    {\footnotesize AI-101: Introduction to Artificial Intelligence | Fall 2026 \par}
+    \vspace{1.5mm}
+    {\Large \textbf{Task A2: Non-Linear Concrete Compressive Strength Prediction via Gradient Boosted Regression Trees} \par}
+    \vspace{1mm}
+    {\small \textbf{Danial} \quad|\quad Roll No: \textbf{70177648} \quad|\quad Section: \textbf{A} \par}
+    {\footnotesize Repository: \url{https://github.com/DanialAmjad-32/AI101-ML-Assignment-70177648} \quad|\quad Instructor: Dr. Muhammad Awais \par}
+    \vspace{1.5mm}
+    \hrule
+    \vspace{2.5mm}
+\end{center}
+]
+
+\section{Introduction}
+High-performance concrete exhibits complex, non-linear strength development governed by multi-component binder chemistry, water-to-cement ratios, chemical admixtures, and logarithmic curing kinetics. Relying on linear models fails to capture interactions between supplementary cementitious materials and curing age. We benchmark four regression families on the UCI Concrete Compressive Strength dataset after deduplication. Tuned Gradient Boosting achieved the strongest held-out performance with \textbf{4.574\,MPa RMSE}, \textbf{2.847\,MPa MAE}, and \textbf{0.9194 $R^2$}.
+
+\section{Problem Statement}
+Given a concrete mixture vector $\mathbf{x} \in \mathbb{R}^{8}$ specifying ingredient masses ($\text{kg/m}^3$) and curing duration (days), the objective is continuous supervised regression $f(\mathbf{x}) \mapsto \hat{y} \in \mathbb{R}_{+}$ predicting 28-day and multi-age compressive strength in megapascals (MPa), minimizing Root Mean Squared Error (RMSE) and Mean Absolute Error (MAE) while maximizing coefficient of determination ($R^2$).
+
+\section{Dataset Used}
+We use the UCI Concrete Compressive Strength dataset \cite{yeh1998}, originally containing 1,030 laboratory mix formulations across 8 continuous predictors (\textit{cement}, \textit{blast\_furnace\_slag}, \textit{fly\_ash}, \textit{water}, \textit{superplasticizer}, \textit{coarse\_aggregate}, \textit{fine\_aggregate}, and \textit{age}) with zero missing values. Exploratory inspection revealed 25 exact duplicate records; removing them yielded \textbf{1,005 unique mixtures} and eliminated cross-split memorization leakage. Compressive strength spans $2.33$ to $82.60$\,MPa ($\text{mean} = 35.25 \pm 16.28$\,MPa, $\text{median} = 33.80$\,MPa), while curing age ranges from $1$ to $365$\,days ($\text{median} = 28.0$\,days).
+
+\section{Dataset Statistics}
+\begin{table}[h]
+\centering
+\caption{Dataset A2 summary statistics (UCI Concrete Compressive Strength).}
+\label{tab:a2_stats}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (raw / after deduplication) & 1,030 raw / 1,005 unique (25 duplicates dropped) \\
+Input features & 8 continuous numeric (7 mix masses + age) \\
+Target variable & Compressive strength: $2.33\text{--}82.60$\,MPa ($\mu=35.25$) \\
+Missing values (\%) & 0.0\% across all columns \\
+Train / Validation / Test & 804 (80\%) / 5-fold KFold CV / 201 (20\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/A2_eda_corr.png}
+\caption{Training target distribution (left), feature correlation matrix (center), and logarithmic curing-age hydration curve colored by cement content (right).}
+\label{fig:a2_eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare four supervised regressors: L2-regularized Ridge Regression (linear baseline), RBF-kernel Support Vector Regression (SVR), Random Forest Regressor, and Gradient Boosting Regressor \cite{sklearn}.
+
+\subsection{Data Split Approach}
+We partition the 1,005 deduplicated mixtures into 804 training (80\%) and 201 held-out test instances (20\%) using 10-quantile stratification on compressive strength ($\text{seed} = 42$). Standard scaling for Ridge and SVR is wrapped strictly inside \texttt{Pipeline} objects within 5-fold cross-validation to prevent distribution leakage.
+
+\subsection{Parameter Settings}
+\begin{table}[h]
+\centering
+\caption{Hyperparameter search grids and 5-fold CV-selected values (Task A2).}
+\label{tab:a2_params}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Grid Search Space} & \textbf{Selected} \\
+\midrule
+Ridge Reg. & $\alpha \in \{0.1, 1.0, 10, 50\}$ & $\alpha = 0.1$ \\
+SVR (RBF) & $C \in \{10, 50, 100\}, \gamma \in \{\text{scale}, 0.05, 0.1\}$ & $C=100, \gamma=0.1, \epsilon=1.0$ \\
+Random Forest & $n\_est \in \{200, 300\}, leaf \in \{1, 2\}$ & $n\_est=200, leaf=1$ \\
+Grad. Boosting & $n\_est \in \{200, 350\}, lr \in \{0.05, 0.1\}, d \in \{3, 4\}$ & $n\_est=350, lr=0.05, d=4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[h]
+\centering
+\caption{5-fold CV RMSE and held-out test set metrics (Task A2).}
+\label{tab:a2_res}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{CV RMSE} & \textbf{Test RMSE} & \textbf{Test MAE} & \textbf{Test $R^2$} \\
+\midrule
+Ridge Regression & $10.247 \pm 0.311$ & 10.750 & 8.414 & 0.5550 \\
+SVR (RBF) & $6.276 \pm 0.300$ & 6.370 & 4.234 & 0.8437 \\
+Random Forest & $5.186 \pm 0.296$ & 5.393 & 3.501 & 0.8880 \\
+\textbf{Gradient Boosting} & $\mathbf{4.583 \pm 0.379}$ & \textbf{4.574} & \textbf{2.847} & \textbf{0.9194} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/A2_pred_resid.png}
+\caption{Held-out predicted vs.\ actual compressive strength (left), residual error distribution (center), and test permutation feature importance (right).}
+\label{fig:a2_res}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Linear vs.\ Non-Linear Hydration Modeling:} Ridge Regression stalls at $10.750$\,MPa RMSE ($R^2 = 0.5550$) because strength grows logarithmically with curing age and depends on non-additive cement-water-slag interactions. RBF SVR cuts RMSE by 40.7\% ($6.370$\,MPa), while tree ensembles capture axis-aligned mix thresholds cleanly, with Gradient Boosting ($d=4$, subsample $0.85$) reducing RMSE by 57.5\% over Ridge to \textbf{4.574\,MPa} ($R^2 = 0.9194$). \\
+\textbf{Feature Importance \& Domain Ablation:} Permutation importance on the held-out test set confirms that \textit{age} ($+9.792 \pm 0.539$\,MPa RMSE increase when shuffled) and \textit{cement} ($+9.013 \pm 0.550$\,MPa) dominate predictive accuracy, followed by \textit{water} ($+4.059$\,MPa) and \textit{blast\_furnace\_slag} ($+3.703$\,MPa). Adding explicit ratio features (water-to-binder ratio, total binder, and $\log(1+\text{age})$) slightly increased Gradient Boosting test RMSE from $4.574$ to $4.762$\,MPa ($R^2 = 0.9127$), showing that depth-4 boosted trees already partition raw mix ratios without redundant collinear features.
+
+\section{Conclusion}
+Subsampled Gradient Boosting ($n\_estimators=350$, $max\_depth=4$, $lr=0.05$) predicted concrete compressive strength with \textbf{4.574\,MPa RMSE}, \textbf{2.847\,MPa MAE}, and \textbf{0.9194 $R^2$} on deduplicated held-out mixes, confirming the necessity of non-linear interaction modeling over linear regression. Future work will explore quantile gradient boosting to provide calibrated prediction intervals for structural engineering safety margins.
+
+\section*{AI Use Disclosure}
+I used Gemini for structuring the Google Colab cross-validation pipeline, plotting diagnostic regression and permutation importance panels, and formatting the IEEE LaTeX report. The following parts were generated or substantially assisted by AI: scikit-learn grid-search boilerplate and LaTeX table formatting. I verified this content by running all cells top-to-bottom in Google Colab and checking every reported RMSE, MAE, $R^2$, and permutation importance score against the printed outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{yeh1998} I.-C. Yeh, ``Modeling of strength of high-performance concrete using artificial neural networks,'' \textit{Cement and Concrete Research}, vol. 28, no. 12, pp. 1797--1808, 1998.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
