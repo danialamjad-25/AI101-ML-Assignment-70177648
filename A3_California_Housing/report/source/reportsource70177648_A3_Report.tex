@@ -1,0 +1,139 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+\setlength{\textfloatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\floatsep}{5pt plus 1.0pt minus 2.0pt}
+\setlength{\intextsep}{5pt plus 1.0pt minus 2.0pt}
+
+\begin{document}
+
+\twocolumn[
+\begin{center}
+    {\footnotesize \textbf{THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS} \par}
+    {\footnotesize AI-101: Introduction to Artificial Intelligence | Fall 2026 \par}
+    \vspace{1.5mm}
+    {\Large \textbf{Task A3: Geospatial-Socioeconomic Housing Valuation via Histogram Gradient Boosting} \par}
+    \vspace{1mm}
+    {\small \textbf{Danial} \quad|\quad Roll No: \textbf{70177648} \quad|\quad Section: \textbf{A} \par}
+    {\footnotesize Repository: \url{https://github.com/danialamjad-25/AI101-ML-Assignment-701776488} \quad|\quad Instructor: Dr. Muhammad Awais \par}
+    \vspace{1.5mm}
+    \hrule
+    \vspace{2.5mm}
+\end{center}
+]
+
+\section{Introduction}
+Residential property valuation exhibits sharp geographic discontinuities along coastlines and metropolitan hubs alongside non-linear socioeconomic income effects and census right-censoring ceilings. Linear regression fails to partition two-dimensional geographic coordinates jointly with household density ratios. We evaluate four regression paradigms on the California Housing dataset and test explicit metropolitan proximity features. Tuned \texttt{HistGradientBoosting} achieved \textbf{0.4568 (\$45.68k) RMSE} and \textbf{0.8419 $R^2$} on raw predictors, improving further to \textbf{0.4503 (\$45.03k) RMSE} and \textbf{0.8463 $R^2$} with engineered spatial-ratio features.
+
+\section{Problem Statement}
+Given a census block group descriptor $\mathbf{x} \in \mathbb{R}^{8}$ encoding neighborhood income, housing stock age, room/bedroom averages, population, occupancy, and geographic coordinates, the objective is continuous regression $f(\mathbf{x}) \mapsto \hat{y} \in \mathbb{R}_{+}$ estimating median house value in units of $\$100,000$, minimizing RMSE and MAE while maximizing $R^2$.
+
+\section{Dataset Used}
+We use the 1990 U.S.\ Census California Housing dataset \cite{pace1997}, comprising \textbf{20,640 census block groups} across 8 continuous predictors (\textit{MedInc}, \textit{HouseAge}, \textit{AveRooms}, \textit{AveBedrms}, \textit{Population}, \textit{AveOccup}, \textit{Latitude}, and \textit{Longitude}) with zero missing values and zero duplicate records. The target \textit{MedHouseVal} spans $\$15,000$ ($0.15$) to $\$500,001$ ($5.00$), with $\mu = 2.07 \pm 1.15$ ($\$207\text{k}$) and $\text{median} = 1.80$ ($\$180\text{k}$). Crucially, \textbf{992 block groups (4.81\%)} are right-censored at the $\$500,001$ ceiling ($\ge 5.0$).
+
+\section{Dataset Statistics}
+\begin{table}[ht]
+\centering
+\caption{Dataset A3 summary statistics (California Housing Census Block Groups).}
+\label{tab:a3_stats}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples & 20,640 block groups (0 duplicates) \\
+Input features & 8 continuous (6 socioeconomic + 2 spatial) \\
+Target variable & Median value: $0.15\text{--}5.00$ ($\mu=2.07\times\$100\text{k}$) \\
+Right-censored rows & 992 block groups (4.81\%) capped at $\$500\text{k}$ \\
+Missing values & 0.0\% across all columns \\
+Train / Val / Test & 16,512 (80\%) / 5-fold CV / 4,128 (20\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/A3_eda_geo.png}
+\caption{Training target distribution showing the $\$500\text{k}$ censoring spike (left), median income vs.\ house value (center), and California geospatial price gradient (right).}
+\label{fig:a3_eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We benchmark four supervised regressors: L2-regularized Ridge Regression (linear baseline), two-layer MLP Neural Network with early stopping, Random Forest Regressor, and Histogram-based Gradient Boosting (\texttt{HistGradientBoostingRegressor}) \cite{sklearn}.
+
+\subsection{Data Split Approach}
+We split the 20,640 block groups into 16,512 training (80\%) and 4,128 held-out test records (20\%) using 10-quantile stratification on \textit{MedHouseVal} ($\text{seed}=42$), preserving the exact 4.81\% right-censored proportion across splits. Standard scaling for Ridge and MLP is fitted strictly inside \texttt{Pipeline} folds during 5-fold cross-validation.
+
+\subsection{Parameter Settings}
+\begin{table}[ht]
+\centering
+\caption{Hyperparameter search spaces and 5-fold CV-selected values (Task A3).}
+\label{tab:a3_params}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Grid Search Space} & \textbf{Selected} \\
+\midrule
+Ridge & $\alpha \in \{0.1, 1.0, 10, 100\}$ & $\alpha = 10.0$ \\
+MLP & $\text{layers} \in \{(64,32),(128,64)\}, \alpha \in \{10^{-3},10^{-2}\}$ & $(128,64), 10^{-3}$ \\
+RF & $n=150, d \in \{15, \text{None}\}, leaf \in \{2,4\}$ & $\text{None}, leaf=2$ \\
+HistGBDT & $iter \in \{250,400\}, lr \in \{0.05,0.1\}, l \in \{31,63\}$ & $400, 0.05, l=63$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[ht]
+\centering
+\caption{5-fold CV RMSE and held-out test metrics (Task A3, units in $\$100,000$).}
+\label{tab:a3_res}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{CV RMSE} & \textbf{Test RMSE} & \textbf{Test MAE} & \textbf{Test $R^2$} \\
+\midrule
+Ridge Regression & $0.7215 \pm 0.0074$ & 0.7426 & 0.5364 & 0.5821 \\
+MLP Neural Net & $0.5246 \pm 0.0114$ & 0.5261 & 0.3543 & 0.7903 \\
+Random Forest & $0.5079 \pm 0.0109$ & 0.5082 & 0.3343 & 0.8043 \\
+HistGBDT (Raw) & $0.4547 \pm 0.0102$ & 0.4568 & 0.2977 & 0.8419 \\
+\textbf{HistGBDT + Spatial} & --- & \textbf{0.4503} & \textbf{0.2907} & \textbf{0.8463} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/A3_pred_resid.png}
+\caption{Held-out predicted vs.\ actual house values (left), residual diagnostics separating uncapped vs.\ $\$500\text{k}$-capped block groups (center), and test permutation importance (right).}
+\label{fig:a3_res}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Geospatial Partitioning \& Computational Efficiency:} Ridge Regression achieves only $0.7426$ RMSE ($R^2 = 0.5821$) because linear latitude/longitude slopes cannot isolate coastal Bay Area and Los Angeles price pockets. MLP ($0.5261$) and Random Forest ($0.5082$, requiring $257.8$\,s) substantially improve fit, while \texttt{HistGradientBoosting} reduces RMSE by 38.5\% over Ridge to \textbf{0.4568 (\$45.68k)} in just $39.0$\,s ($6.6\times$ faster than Random Forest).
+
+\textbf{Permutation Importance, Spatial Ablation \& Censoring Error:} Held-out permutation importance reveals that \textit{Latitude} ($+0.7597 \pm 0.0084$) and \textit{Longitude} ($+0.6562 \pm 0.0088$) exert greater predictive impact than \textit{MedInc} ($+0.4019 \pm 0.0039$) and \textit{AveOccup} ($+0.1896$). Adding engineered bedroom share, rooms-per-person, and radial distances to San Francisco and Los Angeles reduced test RMSE further to \textbf{0.4503 (\$45.03k)} ($R^2 = 0.8463$). Residual diagnostics (Fig.~\ref{fig:a3_res}, center) isolate the primary error source: test RMSE is \textbf{0.4296 (\$42.96k)} across the $3,945$ uncapped block groups ($<\$500\text{k}$), versus \textbf{0.8532 (\$85.32k)} on the $183$ censored block groups capped at $\$500,001$.
+
+\section{Conclusion}
+\texttt{HistGradientBoosting} combined with metropolitan distance and household occupancy ratios predicted California median house values with \textbf{0.4503 (\$45.03k) RMSE}, \textbf{0.2907 (\$29.07k) MAE}, and \textbf{0.8463 $R^2$}, outperforming linear, neural, and bagging baselines. Future work will apply Tobit censored-regression loss functions to eliminate downward bias near the $\$500,001$ census reporting cap.
+
+\section*{AI Use Disclosure}
+I used Gemini for structuring the Google Colab cross-validation pipeline, plotting geospatial exploratory and residual diagnostic figures, and formatting the IEEE LaTeX report. The following parts were generated or substantially assisted by AI: scikit-learn grid-search boilerplate and LaTeX table formatting. I verified this content by running all cells top-to-bottom in Google Colab and checking every reported RMSE, MAE, $R^2$, censoring split metric, and permutation importance score against the printed outputs. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{pace1997} R. K. Pace and R. Barry, ``Sparse spatial autoregressions,'' \textit{Statistics \& Probability Letters}, vol. 33, no. 3, pp. 291--297, 1997.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
