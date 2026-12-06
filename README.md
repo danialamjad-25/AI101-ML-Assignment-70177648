@@ -6,7 +6,7 @@ Section:A
 Course:AI-101 - Introduction to Artificial Intelligence
 Institution: Department of Intelligent Systems, The University of Lahore
 Instructor:Dr. Muhammad Awais
-GitHub Repository:https://github.com/DanialAmjad-32/AI101-ML-Assignment-70177648
+GitHub Repository:https://github.com/danialamjad-25/AI101-ML-Assignment-70177648
 
 ## Summary of Completed Tasks
 
